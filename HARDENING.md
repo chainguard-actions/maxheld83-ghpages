@@ -4,53 +4,65 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
 **Harden Agent Version:** `2`
 
-Action **maxheld83--ghpages/v0.3.0** was hardened automatically. 2 finding(s) were identified and resolved across 2 iteration(s).
+Action **maxheld83--ghpages/v0.3.0** was hardened automatically. 1 finding(s) were identified and resolved across 1 iteration(s).
 
 ## Findings Fixed
 
-### unpinned-uses (severity: high)
+### prior-fix (severity: high)
 
-The workflow uses 'actions/checkout@v1' which is pinned to a mutable tag (@v1) rather than an immutable 40-character commit SHA. A tag can be moved to point to a different (potentially malicious) commit, enabling supply-chain attacks.
+Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed entrypoint.sh without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
+```diff
+diff --git a/entrypoint.sh b/entrypoint.sh
+index 07856b4..2198909 100755
+--- a/entrypoint.sh
++++ b/entrypoint.sh
+@@ -4,13 +4,13 @@ set -e
+ 
+ echo "#################################################"
+ echo "Changing directory to 'BUILD_DIR' $BUILD_DIR ..."
+-cd $BUILD_DIR
++cd "$BUILD_DIR"
+ 
+ echo "#################################################"
+ echo "Now deploying to GitHub Pages..."
+ REMOTE_REPO="https://${GH_PAT}@github.com/${GITHUB_REPOSITORY}.git" && \
+-REPONAME="$(echo $GITHUB_REPOSITORY| cut -d'/' -f 2)" && \
+-OWNER="$(echo $GITHUB_REPOSITORY| cut -d'/' -f 1)" && \
++REPONAME="$(echo "$GITHUB_REPOSITORY"| cut -d'/' -f 2)" && \
++OWNER="$(echo "$GITHUB_REPOSITORY"| cut -d'/' -f 1)" && \
+ GHIO="${OWNER}.github.io" && \
+ if [[ "$REPONAME" == "$GHIO" ]]; then
+   REMOTE_BRANCH="master"
+@@ -26,7 +26,7 @@ if [ -z "$(git status --porcelain)" ]; then
+ fi && \
+ git add . && \
+ git commit -m 'Deploy to GitHub Pages' && \
+-git push --force $REMOTE_REPO master:$REMOTE_BRANCH && \
++git push --force "$REMOTE_REPO" "master:$REMOTE_BRANCH" && \
+ rm -fr .git && \
+-cd $GITHUB_WORKSPACE && \
++cd "$GITHUB_WORKSPACE" && \
+ echo "Content of $BUILD_DIR has been deployed to GitHub Pages."
+
+```
 
 Locations:
 
-- `.github/workflows/main.yml:11`
-
-### missing-permissions (severity: medium)
-
-The workflow file '.github/workflows/main.yml' has no top-level 'permissions:' key, and the only job ('deploy_ghpages') also has no job-level 'permissions:' key. Without explicit permissions, the GITHUB_TOKEN is granted its default (potentially broad) permissions, violating the principle of least privilege.
-
-Locations:
-
-- `.github/workflows/main.yml:1`
+- `entrypoint.sh`
 
 ## Iteration Notes
 
 ### Iteration 1
 
-**Fixes applied:** unpinned-uses, missing-permissions
+**Fixes applied:** prior-fix
 
 **Notes:**
 
-Fixed two findings in .github/workflows/main.yml: (1) Pinned 'actions/checkout@v1' to its immutable commit SHA '50fbc622fc4ef5163becd7fab6573eac35f8462e' with '# v1' comment for readability. (2) Added 'permissions: {}' at the top level to enforce least-privilege — the workflow uses a GH_PAT secret for deployment rather than the GITHUB_TOKEN, so no GITHUB_TOKEN permissions are needed.
-
-### Iteration 2
-
-**Fixes applied:** script-injection
-
-**Notes:**
-
-Fixed all unquoted shell variable expansions in entrypoint.sh and main.yml:
-- entrypoint.sh line 6: `cd $BUILD_DIR` → `cd "$BUILD_DIR"`
-- entrypoint.sh line 11: `echo $GITHUB_REPOSITORY` → `echo "$GITHUB_REPOSITORY"` (in REPONAME assignment)
-- entrypoint.sh line 12: `echo $GITHUB_REPOSITORY` → `echo "$GITHUB_REPOSITORY"` (in OWNER assignment)
-- entrypoint.sh line 23: `git push --force $REMOTE_REPO master:$REMOTE_BRANCH` → `git push --force "$REMOTE_REPO" "master:$REMOTE_BRANCH"`
-- entrypoint.sh line 24: `cd $GITHUB_WORKSPACE` → `cd "$GITHUB_WORKSPACE"`
-- .github/workflows/main.yml line 14: `echo $GITHUB_SHA` → `echo "$GITHUB_SHA"`
+Re-applied the previous harden's change to entrypoint.sh. The unquoted variables ($BUILD_DIR, $GITHUB_REPOSITORY, $REMOTE_REPO, $REMOTE_BRANCH, $GITHUB_WORKSPACE) are now in double quotes, so the shell no longer splits them into separate words or expands them as filename patterns. Nothing else in the script was changed, and the file is still executable. Nothing was run to test it.
 
